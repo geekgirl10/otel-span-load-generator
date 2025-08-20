@@ -1,0 +1,62 @@
+{
+  "scenarios": [
+    {
+      "name": "e2e",
+      "spans_per_second": 96,
+      "duration_seconds": 10,
+      "batch_size": 96,
+      "concurrency": 1
+    },
+    {
+      "name": "base",
+      "spans_per_second": 5120,
+      "duration_seconds": 300,
+      "batch_size": 512,
+      "concurrency": 20
+    },
+    {
+      "name": "sus",
+      "spans_per_second": 10240,
+      "duration_seconds": 900,
+      "batch_size": 512,
+      "concurrency": 30
+    },
+    {
+      "name": "burst",
+      "spans_per_second": 192000,
+      "duration_seconds": 300,
+      "batch_size": 9600,
+      "concurrency": 40
+    },
+    {
+      "name": "recovery",
+      "phases": [
+        {
+          "spans_per_second": 384000,
+          "duration_seconds": 300,
+          "batch_size": 9600,
+          "concurrency": 50
+        },
+        {
+          "spans_per_second": 0,
+          "duration_seconds": 60,
+          "batch_size": 0,
+          "concurrency": 1
+        },
+        {
+          "spans_per_second": 96000,
+          "duration_seconds": 300,
+          "batch_size": 9600,
+          "concurrency": 30
+        }
+      ]
+    },
+    {
+      "name": "long",
+      "spans_per_second": 96000,
+      "duration_seconds": 3600,
+      "batch_size": 9600,
+      "concurrency": 30
+    }
+  ]
+}
