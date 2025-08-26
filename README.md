@@ -26,13 +26,13 @@ A Python tool for generating high-volume OpenTelemetry trace data to test observ
 1. Clone the repository
 2. Install dependencies:
    ```bash
-   pip install opentelemetry-proto requests boto3
+   pip3 install opentelemetry-proto requests boto3
    ```
 
 ## Usage
 
 ```bash
-python span_load_generator.py \
+python3 span_load_generator.py \
   --endpoint https://your-endpoint.amazonaws.com/v1/traces \
   --role-arn arn:aws:iam::123456789012:role/YourRole \
   --scenario base
