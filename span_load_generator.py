@@ -10,6 +10,11 @@ from urllib.parse import urlparse
 from botocore.credentials import Credentials
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 import span_factory
+import urllib3 
+
+# Disable Python Warnings
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
 
 # --- Assume role helper ---
 def assume_role(role_arn, session_name="otlp-span-generator"):
@@ -24,7 +29,7 @@ def assume_role(role_arn, session_name="otlp-span-generator"):
     }
 
 # --- Send batch of spans ---
-def send_batch(endpoint, batch_size, creds, region):
+def send_batch(endpoint, batch_size, creds, region, proxy):
     # Create OTLP protobuf payload
     resource_spans = [span_factory.generate_trace(num_spans=batch_size)]
     request_proto = ExportTraceServiceRequest(resource_spans=resource_spans)
@@ -39,7 +44,7 @@ def send_batch(endpoint, batch_size, creds, region):
 
     print(f"[DEBUG] Sending batch of {batch_size} spans to {endpoint}")
     try:
-        response = requests.post(endpoint, data=body, headers=signed_headers)
+        response = requests.post(endpoint, data=body, headers=signed_headers, proxies=proxy, verify=False)
         print(f"[INFO] Response Code: {response.status_code}")
         if response.status_code != 200:
             print(f"[WARN] Response Body: {response.text}")
@@ -48,7 +53,7 @@ def send_batch(endpoint, batch_size, creds, region):
 
 
 # --- Load test loop ---
-def run_load(endpoint, rate, batch_size, duration, concurrency, creds, region):
+def run_load(endpoint, rate, batch_size, duration, concurrency, creds, region, proxy):
     if rate == 0:
         print(f"[INFO] Zero span rate. Sleeping for {duration} seconds.")
         time.sleep(duration)
@@ -59,7 +64,7 @@ def run_load(endpoint, rate, batch_size, duration, concurrency, creds, region):
 
     def worker():
         while time.time() < stop_time:
-            send_batch(endpoint, batch_size, creds, region)
+            send_batch(endpoint, batch_size, creds, region, proxy)
             time.sleep(interval)
 
     threads = [threading.Thread(target=worker) for _ in range(concurrency)]
@@ -72,8 +77,18 @@ if __name__ == "__main__":
     parser.add_argument("--endpoint", required=True, help="Full OTLP/HTTP endpoint (e.g., https://xyz.gamma-us-west-2.osis.amazonaws.com/v1/traces)")
     parser.add_argument("--role-arn", required=True, help="IAM role ARN to assume for SigV4")
     parser.add_argument("--scenario", required=True, help="Scenario name to run")
+    parser.add_argument("-x", "--proxy", required=False, action="store_true", dest="proxy", default=False, help="Send request through Proxy on http://127.0.0.1:8080")
     parser.add_argument("--scenarios-file", default="scenarios.json", help="Path to scenarios file")
     args = parser.parse_args()
+
+    if args.proxy == True:
+        proxy = {
+            'http' : 'http://127.0.0.1:8080',
+            'https': 'http://127.0.0.1:8080',
+        }
+    else: 
+        proxy = {}
+
 
     parsed_url = urlparse(args.endpoint)
     domain_parts = parsed_url.hostname.split(".")
@@ -114,7 +129,8 @@ if __name__ == "__main__":
                 duration=phase["duration_seconds"],
                 concurrency=phase["concurrency"],
                 creds=creds,
-                region=region
+                region=region,
+                proxy=proxy
             )
     else:
         print(f"[INFO] Running scenario '{args.scenario}': {scenario}")
@@ -125,5 +141,6 @@ if __name__ == "__main__":
             duration=scenario["duration_seconds"],
             concurrency=scenario["concurrency"],
             creds=creds,
-            region=region
+            region=region,
+            proxy=proxy
         )
